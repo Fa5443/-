@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Подарок</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #050507;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .caption {
+      position: fixed;
+      bottom: 36px;
+      left: 16px;
+      right: 16px;
+      text-align: center;
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.82);
+      pointer-events: none;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.9);
+    }
+    .card {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 7, 0.88);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+    .card.show { display: flex; }
+    .card h1 { font-size: 24px; font-weight: 600; }
+    .card p { font-size: 15px; color: #d4d4d8; max-width: 320px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="caption" id="caption">Нежность в каждом символе.</div>
+  <div class="card" id="card">
+    <div style="font-size: 36px;">🌸</div>
+    <h1>Сияющие лилии</h1>
+    <p>Пусть сегодняшний день станет чуть теплее.</p>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const card = document.getElementById("card");
+
+    function resize() {
+      canvas.width = window.innerWidth * devicePixelRatio;
+      canvas.height = window.innerHeight * devicePixelRatio;
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const LETTERS = "СИЯЮЩИЕЛИЛИИ✦❀♡";
+    const POINTS = [];
+
+    // Стебель
+    for (let i = 0; i < 260; i++) {
+      const t = i / 260;
+      POINTS.push({
+        x: (Math.random() - 0.5) * 24 * (1 - t * 0.35),
+        y: 170 - t * 190,
+        tx: (Math.random() - 0.5) * 24 * (1 - t * 0.35),
+        ty: 170 - t * 190,
+        vx: (Math.random() - 0.5) * 2.2,
+        vy: (Math.random() - 0.5) * 2.2,
+        color: `hsl(${135 + Math.random() * 25}, 55%, ${42 + Math.random() * 18}%)`,
+        delay: Math.random() * 0.35,
+        char: LETTERS[i % LETTERS.length]
+      });
+    }
+
+    // Бутон / лепестки лилии
+    for (let i = 0; i < 520; i++) {
+      const angle = (i / 520) * Math.PI * 2;
+      const layer = Math.random();
+      const radius = 35 + layer * 95 * Math.abs(Math.sin(angle * 3));
+      const tx = Math.cos(angle) * radius * 1.15;
+      const ty = -85 + Math.sin(angle) * radius * 0.85 - layer * 35;
+      const palette = [
+        "rgba(255, 240, 248, 0.95)",
+        "rgba(249, 168, 212, 0.92)",
+        "rgba(244, 114, 182, 0.88)",
+        "rgba(253, 224, 71, 0.9)"
+      ];
+      POINTS.push({
+        x: 0,
+        y: 140,
+        tx,
+        ty,
+        vx: (Math.random() - 0.5) * 3.5,
+        vy: -1 - Math.random() * 3,
+        color: palette[i % palette.length],
+        delay: 0.25 + Math.random() * 0.55,
+        char: LETTERS[i % LETTERS.length]
+      });
+    }
+
+    const start = performance.now();
+    const smoothstep = (a, b, x) => {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+
+    function frame(now) {
+      const t = (now - start) / 1000;
+      ctx.fillStyle = "rgba(5, 5, 7, 0.28)";
+      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const scatter = smoothstep(7.5, 10.2, t);
+
+      ctx.font = "13px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (const p of POINTS) {
+        const bloom = smoothstep(p.delay, p.delay + 1.8, t);
+        let x = p.x + (p.tx - p.x) * bloom;
+        let y = p.y + (p.ty - p.y) * bloom;
+
+        if (scatter > 0) {
+          x += p.vx * scatter * 90;
+          y += p.vy * scatter * 90;
+        }
+
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, 1 - scatter * 0.95);
+        ctx.fillText(p.char, cx + x, cy + y);
+      }
+      ctx.globalAlpha = 1;
+
+      if (t > 10.6) {
+        card.classList.add("show");
+        return;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
